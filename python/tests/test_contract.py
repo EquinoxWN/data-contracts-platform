@@ -155,3 +155,28 @@ def test_non_list_team_is_a_contract_error(team):
     doc["team"] = team
     with pytest.raises(ContractError, match="role: owner"):
         parse(doc)
+
+
+def test_allowed_values_equal_as_numbers_are_not_distinct():
+    # The classifiers compare 1 and 1.0 as one value (JSON and JS do too), so validation must agree.
+    doc = copy.deepcopy(BASE)
+    doc["schema"][0]["properties"].append(
+        {"name": "rank", "logicalType": "number", "allowedValues": [1, 1.0]}
+    )
+    with pytest.raises(ContractError, match="distinct"):
+        parse(doc)
+
+
+def test_true_and_one_stay_distinct_allowed_values():
+    doc = copy.deepcopy(BASE)
+    doc["schema"][0]["properties"].append(
+        {"name": "flag", "logicalType": "string", "allowedValues": [True, 1]}
+    )
+    assert parse(doc).datasets["orders"].fields["flag"].allowed_values == (True, 1)
+
+
+def test_unhashable_allowed_value_is_a_contract_error():
+    doc = copy.deepcopy(BASE)
+    doc["schema"][0]["properties"][2]["allowedValues"] = [["placed"], {"a": 1}]
+    with pytest.raises(ContractError, match="distinct scalars"):
+        parse(doc)

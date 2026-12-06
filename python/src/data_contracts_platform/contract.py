@@ -16,6 +16,11 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 MAX_BYTES = 1_000_000
 
 
+def value_key(value: object) -> tuple[bool, object]:
+    """Comparison key for an allowed value: 1 equals 1.0, but True stays apart from 1, as in JSON."""
+    return (isinstance(value, bool), value)
+
+
 class ContractError(ValueError):
     """The document is not a valid data contract."""
 
@@ -162,8 +167,8 @@ def _fields(dataset: str, props: Any, errors: list[str]) -> dict[str, Field]:
         if allowed is not None and (
             not isinstance(allowed, list)
             or not allowed
-            or len({repr(v) for v in allowed}) != len(allowed)
             or not all(isinstance(v, str | int | float | bool) for v in allowed)
+            or len({value_key(v) for v in allowed}) != len(allowed)
         ):
             errors.append(f"{path}.allowedValues must be a non-empty list of distinct scalars")
             allowed = None
