@@ -53,6 +53,7 @@ class Contract:
     name: str
     version: str
     owner: str
+    consumers: tuple[str, ...]
     description: str
     datasets: dict[str, Dataset]
     freshness_seconds: int | None
@@ -92,6 +93,7 @@ def parse(doc: Any, source: str = "contract") -> Contract:
     if not isinstance(doc.get("version"), str) or not SEMVER.match(doc["version"]):
         errors.append("version must look like 1.2.3")
     owner = _owner(doc.get("team"), errors)
+    consumers = _consumers(doc.get("team"), errors)
     datasets = _datasets(doc.get("schema"), errors)
     freshness = _freshness(doc.get("slaProperties", []), errors)
     if errors:
@@ -101,6 +103,7 @@ def parse(doc: Any, source: str = "contract") -> Contract:
         name=doc["name"],
         version=doc["version"],
         owner=owner,
+        consumers=consumers,
         description=str(doc.get("description", "")),
         datasets=datasets,
         freshness_seconds=freshness,
@@ -117,6 +120,18 @@ def _owner(team: Any, errors: list[str]) -> str:
         errors.append("team must list exactly one member with role: owner")
         return ""
     return owners[0]
+
+
+def _consumers(team: Any, errors: list[str]) -> tuple[str, ...]:
+    """Usernames of the team members with role consumer, in contract order."""
+    members = team if isinstance(team, list) else []
+    names = [
+        m.get("username") for m in members if isinstance(m, dict) and m.get("role") == "consumer"
+    ]
+    if not all(isinstance(n, str) and n.strip() for n in names):
+        errors.append("every team member with role: consumer needs a username")
+        return ()
+    return tuple(names)
 
 
 def _datasets(schema: Any, errors: list[str]) -> dict[str, Dataset]:

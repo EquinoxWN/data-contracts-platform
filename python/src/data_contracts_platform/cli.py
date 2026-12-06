@@ -32,8 +32,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "validate":
             return _validate(args.files)
         if args.command == "diff":
-            changes = diff(load(args.old), load(args.new))
-            _report(str(args.new), changes)
+            old = load(args.old)
+            changes = diff(old, load(args.new))
+            _report(str(args.new), changes, old.consumers)
             return 1 if is_breaking(changes) else 0
         return _check_pr(args.base, args.folder)
     except (ContractError, gitbase.GitError, OSError) as err:
@@ -66,22 +67,27 @@ def _check_pr(base: str, folder: Path) -> int:
     breaking = False
     lines = [f"## Data contract check against `{base}`", ""]
     for path in sorted(current | published):
-        if path not in current:
-            changes = [
-                Change("contract-removed", path, True, "every consumer of this contract breaks")
-            ]
-        elif path not in published:
+        consumers: tuple[str, ...] = ()
+        if path not in published:
             c = load(path)
             changes = [Change("contract-added", c.id, False, f"new contract {c.id} {c.version}")]
         else:
             old = loads(gitbase.show(base, Path(path), repo) or "", source=f"{base}:{path}")
-            changes = diff(old, load(path))
+            consumers = old.consumers
+            if path in current:
+                changes = diff(old, load(path))
+            else:
+                changes = [
+                    Change("contract-removed", path, True, "every consumer of this contract breaks")
+                ]
         breaking |= is_breaking(changes)
-        _report(path, changes)
+        _report(path, changes, consumers)
         lines += [f"### `{path}`", ""] + [
             f"- {'**breaking**' if c.breaking else 'safe'} `{c.path}` {c.kind}: {c.detail}"
             for c in changes
         ]
+        if is_breaking(changes):
+            lines.append(f"- consumers that would break: {_names(consumers)}")
         lines.append("" if changes else "- no changes\n")
     verdict = (
         "Breaking changes found: this pull request must not merge as is."
@@ -97,11 +103,18 @@ def _check_pr(base: str, folder: Path) -> int:
     return 1 if breaking else 0
 
 
-def _report(name: str, changes: list[Change]) -> None:
-    """Print one file's changes."""
+def _report(name: str, changes: list[Change], consumers: tuple[str, ...]) -> None:
+    """Print one file's changes and, if any breaks, the published version's consumers."""
     print(f"{name}: {len(changes)} change(s), {sum(c.breaking for c in changes)} breaking")
     for c in changes:
         print(f"  {c}")
+    if is_breaking(changes):
+        print(f"  consumers that would break: {_names(consumers)}")
+
+
+def _names(consumers: tuple[str, ...]) -> str:
+    """Consumers as a comma-separated list, or a note that the contract names none."""
+    return ", ".join(consumers) if consumers else "none listed in the published contract"
 
 
 if __name__ == "__main__":

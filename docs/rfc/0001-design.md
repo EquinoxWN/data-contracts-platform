@@ -22,8 +22,9 @@ break the people relying on it, before it merges.
   branch and fails on any breaking change, writing a summary to the job page.
 - The same classification runs in JavaScript for the catalog page, proven identical by shared,
   hand-labelled cases.
-- Later: PR comments naming affected consumers (M2), batch quality checks with a quarantine table
-  and owner alerts (M2-M3), a catalog page (M3).
+- Later: PR comments naming affected consumers (M2; the job summary and console output already
+  name the published contract's `role: consumer` team members since 2026-12-06), batch quality
+  checks with a quarantine table and owner alerts (M2-M3), a catalog page (M3).
 
 ## Non-goals
 

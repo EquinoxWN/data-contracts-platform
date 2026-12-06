@@ -180,3 +180,14 @@ def test_unhashable_allowed_value_is_a_contract_error():
     doc["schema"][0]["properties"][2]["allowedValues"] = [["placed"], {"a": 1}]
     with pytest.raises(ContractError, match="distinct scalars"):
         parse(doc)
+
+
+def test_consumers_are_read_from_the_team():
+    assert load(ORDERS).consumers == ("analytics-team",)
+
+
+def test_consumer_without_username_is_rejected():
+    doc = copy.deepcopy(BASE)
+    doc["team"].append({"role": "consumer"})
+    with pytest.raises(ContractError, match="role: consumer needs a username"):
+        parse(doc)

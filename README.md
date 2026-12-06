@@ -13,7 +13,7 @@ The CLI validates the published contract, then compares two edited copies with i
 
 ![datacontract validate and diff](docs/proof/demo.jpg)
 
-66 Python and 27 JavaScript tests pass over the same shared cases, and the dependencies have no known vulnerabilities (the screenshot is from the M1 run, before the 2026-11-01 quality pass and the 2026-11-21 polish added 8 Python tests and 1 shared case):
+75 Python and 27 JavaScript tests pass over the same shared cases, and the dependencies have no known vulnerabilities (the screenshot is from the M1 run, before later passes added 17 Python tests and 1 shared case):
 
 ![Cases check, ruff, pytest, node --test and pip-audit](docs/proof/tests.jpg)
 
@@ -38,7 +38,7 @@ flowchart LR
 
 ## How it works
 
-_Steps 1 and 2 are built and tested (M1); the rest is on the [roadmap](#roadmap)._
+_Steps 1 and 2 are built and tested (M1). Step 3 in part: breaking changes fail CI and the report names the consumers listed in the published contract; posting it as a pull request comment is not built yet. The rest is on the [roadmap](#roadmap)._
 
 1. A producing team describes a dataset in a YAML contract: schema, field meanings, freshness SLA, owner and allowed values.
 2. On every pull request the CLI diffs the new contract against the published one and classifies each change as safe or breaking.
@@ -58,7 +58,7 @@ _Steps 1 and 2 are built and tested (M1); the rest is on the [roadmap](#roadmap)
 | Area | In M1 | Planned |
 |---|---|---|
 | Core | Open Data Contract Standard (YAML), Python CLI, the same classifier in JavaScript | - |
-| CI | GitHub Actions `datacontract check-pr` that fails on breaking changes | PR comments naming affected consumers |
+| CI | GitHub Actions `datacontract check-pr` that fails on breaking changes and names the consumers that would break in the job summary | The same text as a PR comment |
 | Checks / UI | - | Soda Core quality checks, quarantine, contract catalog page |
 
 One implementation per language, each in its own folder: `python/` (CLI and rules), `js/` (the same classifier for the catalog page).
@@ -68,7 +68,7 @@ One implementation per language, each in its own folder: `python/` (CLI and rule
 | `contracts/orders.yaml` | The published demo contract: two tables, owner, allowed values, 1 h freshness SLA |
 | `python/src/data_contracts_platform/contract.py` | Safe YAML loading and validation (all problems reported at once) |
 | `python/src/data_contracts_platform/diff.py` | Safe-or-breaking classification of every change |
-| `python/src/data_contracts_platform/cli.py` | `datacontract validate`, `diff`, `check-pr` |
+| `python/src/data_contracts_platform/cli.py` | `datacontract validate`, `diff`, `check-pr`; names the published contract's consumers when a change breaks |
 | `python/src/data_contracts_platform/gitbase.py` | Reads the published version with git (fixed arguments, refs validated) |
 | `js/src/diff.js` | The same classifier in JavaScript |
 | `spec/build_cases.py` → `spec/cases.json` | 26 hand-labelled changes both languages must classify identically |
@@ -113,7 +113,8 @@ Latest local run (full detail in [docs/results/m1.md](docs/results/m1.md)):
 | Invalid contracts rejected (17 shapes, plus files over 1 MB) and YAML code tags refused | all rejected |
 | `check-pr` on a real git repo: safe change / breaking change / new / removed contract | pass / fail / pass / fail, as expected |
 | Option-like or malformed git refs (`-p`, `--output=…`, `main..HEAD`) | 5 / 5 refused |
-| Tests passed | Python 66, JavaScript 27 |
+| Consumers named for a breaking change, a removed contract, and a contract that lists none | named / named / "none listed" |
+| Tests passed | Python 75, JavaScript 27 |
 
 The gate on a real repository, after renaming a column, adding an order status and slowing the SLA from 1 h to 1 day:
 
@@ -123,6 +124,7 @@ contracts/orders.yaml: 4 change(s), 3 breaking
   BREAKING  orders.status                allowed-values-extended: new values ['refunded']
   BREAKING  orders.coupon_code           field-removed: consumers selecting it will fail
   safe      orders.coupon                field-added: new optional string
+  consumers that would break: analytics-team
 Breaking changes found: this pull request must not merge as is.
 ```
 
@@ -130,25 +132,28 @@ Breaking changes found: this pull request must not merge as is.
 
 ```mermaid
 mindmap
-  root((93 tests pass))
-    Validation 22
+  root((102 tests pass))
+    Validation 27
       published contract is valid
       17 invalid shapes rejected
       files over 1 MB rejected
       all problems reported at once
       YAML tags cannot run code
+      1 and 1.0 are one allowed value
+      consumers read from the team
     Classification
       26 shared cases in Python
       the same 26 cases in JavaScript
       14 breaking and 14 safe labels
       different contracts refused
-    CLI and PR gate 11
+    CLI and PR gate 15
       exit codes 0, 1 and 2
       real git repo, safe change passes
       breaking change fails with summary
       removed contract fails
       5 option-like refs refused
       hung git reported as an error
+      consumers named when a change breaks
 ```
 
 ## Roadmap

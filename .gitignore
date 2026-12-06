@@ -32,3 +32,6 @@ CLAUDE.md
 *.key
 *.p12
 *.tfstate
+
+# Owner-only notes (never committed)
+private/

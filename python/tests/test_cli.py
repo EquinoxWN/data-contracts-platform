@@ -110,3 +110,34 @@ def test_check_pr_reports_a_hung_git_as_an_error(repo, monkeypatch, capsys):
 
 def test_check_pr_accepts_an_absolute_folder(repo):
     assert main(["check-pr", "--base", "main", str(repo / "contracts")]) == 0
+
+
+def test_check_pr_names_the_consumers_of_a_broken_contract(repo, monkeypatch, capsys):
+    summary = repo / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    edit(repo / "contracts" / "orders.yaml", "unit: h", "unit: d")
+    assert main(["check-pr", "--base", "main"]) == 1
+    assert "consumers that would break: analytics-team" in capsys.readouterr().out
+    assert "- consumers that would break: analytics-team" in summary.read_text(encoding="utf-8")
+
+
+def test_check_pr_names_consumers_of_a_removed_contract(repo, capsys):
+    (repo / "contracts" / "orders.yaml").unlink()
+    assert main(["check-pr", "--base", "main"]) == 1
+    assert "consumers that would break: analytics-team" in capsys.readouterr().out
+
+
+def test_safe_change_names_no_consumers(repo, capsys):
+    edit(repo / "contracts" / "orders.yaml", "unit: h", "unit: min")
+    assert main(["check-pr", "--base", "main"]) == 0
+    assert "consumers that would break" not in capsys.readouterr().out
+
+
+def test_diff_says_when_the_old_contract_lists_no_consumers(tmp_path, capsys):
+    old, new = tmp_path / "old.yaml", tmp_path / "new.yaml"
+    shutil.copy(ORDERS, old)
+    edit(old, "  - username: analytics-team\n    role: consumer\n", "")
+    shutil.copy(old, new)
+    edit(new, "unit: h", "unit: d")
+    assert main(["diff", str(old), str(new)]) == 1
+    assert "consumers that would break: none listed" in capsys.readouterr().out
